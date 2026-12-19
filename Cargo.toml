@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.dependencies]
+leptos = "0.8.23"
+
+# Makes `non-Send` types `Send-safe` - useful for crossing thread boundaries
+send_wrapper = "0.6.0"
+
+# Async timer utilities (`set_timeout`, `Interval`) for WASM targets; "futures" enables async versions
+gloo-timers = { version = "0.4.1", features = ["futures"] }
+
+# Test harness for running Rust tests inside a WASM runtime (e.g. `wasm-pack test`)
+wasm-bindgen-test = "0.3.80"
