@@ -1,0 +1,65 @@
+set shell := ["bash", "-cu"]
+
+# =============================================================================
+# Style
+# =============================================================================
+# Insall JS dependencies via Bun
+install:
+    bun install
+
+# TailWind CSS: compile `style/tailwind.scss` into `target/tailwind.css`
+build-tailwind:
+    bunx @tailwindcss/cli build -i style/tailwind.scss -o target/tailwind.css
+
+# Same as `build-tailwind`, but minified for producation
+build-tailwind-minify:
+    bunx @tailwindcss/cli build -i style/tailwind.scss -o target/tailwind.css --minify
+
+# Compile SCSS into CSS
+build-scss:
+    bunx sass style/main.scss target/scss.css
+
+# Compile and compress SCSS for production
+build-scss-minify:
+    bunx sass style/main.scss target/scss.css --style=compressed
+
+# Merge `TailWind CSS` and `SCSS` output into a single stylesheet
+build-merge:
+    cat target/tailwind.css target/scss.css > public/style.css
+
+# =============================================================================
+# BUILD TASKS
+# =============================================================================
+# Development build:
+# 1. Install dependencies
+# 2. Compile Tailwind CSS
+# 3. Compile SCSS
+# 4. Merge both CSS outputs
+
+build: install build-tailwind build-scss build-merge
+
+# Production build:
+# Perform the same steps with `CSS` minification enabled
+build-minify: install build-tailwind-minify build-scss-minify build-merge
+
+# =============================================================================
+# LEPTOS DEVELOPMENT AND RELEASE COMMANDS
+# =============================================================================
+
+# Start the `Leptos` development server after building assets
+dev: build
+    cargo leptos serve --split
+
+# Start the `Leptos` development server using minified assets
+dev-minify: build-minify
+    cargo leptos serve --split
+
+# Run the `Leptos` application in release mode
+# -r: Enables release mode
+# -P: Precompress static assets
+release: build-minify
+    cargo leptos serve --split -rP
+
+# Build the `Leptos` application for production deployment
+release-build: build-minify
+    cargo leptos build --split -rP

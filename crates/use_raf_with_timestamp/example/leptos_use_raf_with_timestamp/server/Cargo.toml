@@ -1,0 +1,59 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+leptos_axum = { workspace = true, optional = true }
+leptos_meta = { workspace = true, optional = true }
+leptos_router = { workspace = true, optional = true }
+leptos = { workspace = true }
+
+# Member Dependencies
+app = { path = "../app", default-features = false, optional = true }
+
+# Server runtime
+axum = { workspace = true, optional = true }
+
+# Async runtime
+tokio = { workspace = true, features = [
+  "rt-multi-thread",
+  "signal",
+], optional = true }
+tokio-util = { workspace = true, optional = true }
+
+# Better error handling
+color-eyre = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+
+# Logging
+tracing = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, features = [
+  "env-filter",
+], optional = true }
+
+[features]
+default = []
+ssr = [
+  "dep:leptos_axum",
+  "leptos_meta/ssr",
+  "leptos_router/ssr",
+
+  # Member Dependencies
+  "app/ssr",
+
+  # Server runtime
+  "dep:axum",
+
+  # Async runtime
+  "dep:tokio",
+  "dep:tokio-util",
+
+  # Better error handling
+  "dep:color-eyre",
+  "dep:thiserror",
+
+  # Logging
+  "dep:tracing",
+  "dep:tracing-subscriber",
+]
