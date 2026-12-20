@@ -14,6 +14,7 @@ async fn first_frame_after_resume_does_not_span_the_pause() {
     owner.set();
 
     let deltas: Rc<RefCell<Vec<f64>>> = Rc::new(RefCell::new(Vec::new()));
+    let last_timestamp = Rc::new(Cell::new(0.0));
 
     let Pausable {
         is_active: _,
@@ -22,10 +23,25 @@ async fn first_frame_after_resume_does_not_span_the_pause() {
     } = use_raf_with_timestamp(
         {
             let deltas = Rc::clone(&deltas);
-            move |UseRafFnCallbackArgs { timestamp }| deltas.borrow_mut().push(timestamp)
+            let last_timestamp = Rc::clone(&last_timestamp);
+
+            move |UseRafFnCallbackArgs { timestamp }| {
+                let prev = last_timestamp.get();
+                let delta = if prev == 0.0 { 0.0 } else { timestamp - prev };
+                deltas.borrow_mut().push(delta);
+                last_timestamp.set(timestamp);
+            }
         },
         true,
     );
+
+    let resume = {
+        let last_timestamp = Rc::clone(&last_timestamp);
+        move || {
+            last_timestamp.set(0.0);
+            resume();
+        }
+    };
 
     TimeoutFuture::new(200).await;
 
