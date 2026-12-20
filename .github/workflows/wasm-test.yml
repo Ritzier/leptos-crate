@@ -1,0 +1,141 @@
+# Workflow:
+#   - runs `Clippy` and headless-Chrome WASM tests for every crate in `crates/`.
+#   - The `lint` job discovers crates and produces a matrix; `wasm-test` fans out over it.
+name: WASM Tests (Headless Chrome)
+
+on:
+  # Run on `pushes` and `PRs` targeting the default branches.
+  # (No `paths` filter here, so every change triggers the workflow)
+  push:
+    branches: [main, master]
+
+  pull_request:
+    branches: [main, master]
+
+# Cancel any `in-progress` run for the same workflow + ref (e.g. `force-pushes` to a `PR`).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --------------------------------------------------------------------------
+  # Jobs 1:
+  #   1. Lint the workspace for `wasm32`.
+  #   2. Discover crate names for the matrix.
+  # --------------------------------------------------------------------------
+  lint:
+    name: Lint & Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Expose the discovered crate list so `wasm-test` can build its matrix from it.
+    outputs:
+      crates: ${{ steps.set-matrix.outputs.crates }}
+
+    steps:
+      # Check out the repository into the runner workspace.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Prevent `actions`/`checkout` from saving the auth token in local `Git` config.
+          # Security benefit: later steps cannot silently resuse the token for git `push`/`fetch`.
+          # Trade-off: any later authenticated `Git` openration must configure credentials itself.
+          persist-credentials: false
+
+      # Install stable `Rust` with the `wasm32` target and `Clippy` component.
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      # Cache ~/.cargo and target/ to speed up subsequent runs.
+      # `key: wasm-test` namespaces this cache so it's visible in the `Actions UI`.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          key: wasm-test
+          workspaces: "."
+
+      # Run `Clippy` against the `wasm32` target with the `hydrate` feature enabled.
+      # `-D warnings` turns any lint warning into a build failure.
+      - name: Clippy (wasm32)
+        run: |
+          cargo clippy --locked --workspace --target wasm32-unknown-unknown \
+            --lib --features hydrate -- -D warnings
+
+            # Find every directory under `crates/` that contains a Cargo.toml and
+      # emit them as a JSON array (e.g. ["crate-a","crate-b"]) to $GITHUB_OUTPUT.
+      # `jq -R -s -c 'split("\n")[:-1]'` drops the trailing empty line and
+      # produces compact JSON suitable for `fromJson`.
+      - name: Discover crates
+        id: set-matrix
+        run: |
+          crates=$(find crates -mindepth 1 -maxdepth 1 -type d \
+            -exec test -f '{}/Cargo.toml' \; -print \
+            | sed 's|^crates/||' \
+            | jq -R -s -c 'split("\n")[:-1]')
+          echo "crates=$crates" >> "$GITHUB_OUTPUT"
+
+  # --------------------------------------------------------------------------
+  # Job 2: Run `WASM` tests in headless Chrome, one job per crate
+  # --------------------------------------------------------------------------
+  wasm-test:
+    needs: [lint]
+    name: Test ${{ matrix.crate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Put the `Cargo` target dir inside the workspace so rust-cache picks it up.
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+
+    strategy:
+      # Don't stop other matrix legs when one crate fails; we want full coverage.
+      fail-fast: false
+      # Cap concurrent test jobs to avoid overloading the runner pools.
+      max-parallel: 4
+      matrix:
+        # One leg per crate discovered in the `lint` job.
+        crate: ${{ fromJson(needs.lint.outputs.crates) }}
+
+    steps:
+      # Fetch the repository (credentials not persisted, same as above).
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Install stable `Rust` with `wasm32` targets (no `Clippy` needed here).
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      # Cache dependencies for this matrix leg.
+      # `rust-cache` auto-keys on target triple, so `wasm32` builds get their
+      # own cache slots
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      # Install `wasm-pack` (the tool that drives the headless browser tests).
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      # Install `Chrome` and a matching `ChromeDriver`; `wasm-pack` uses both.
+      - name: Setup Chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+          install-dependencies: true
+          install-chromedriver: true
+
+      # Run the crate's `WASM` tests headlessly in `Chrome`.
+      - name: Run WASM tests for ${{ matrix.crate }}
+        working-directory: crates/${{ matrix.crate }}
+        run: wasm-pack test --headless --chrome --features hydrate
