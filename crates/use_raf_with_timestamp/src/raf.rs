@@ -45,6 +45,8 @@ pub fn use_raf_with_timestamp(
             // callers, even though we know they only run on the JS thread.
             use send_wrapper::SendWrapper;
 
+            type AnimationCallback = Closure<dyn Fn(f64)>;
+
             /// Internal state backing one `use_raf_fn` instance.
             ///
             /// Kept alive inside an `Rc` so the `Closure` passed to
@@ -62,7 +64,7 @@ pub fn use_raf_with_timestamp(
                 handle: Cell<Option<i32>>,
                 /// The JS closure registered with `requestAnimationFrame`. Lazily
                 /// created by `ensure_closure` because it needs a `Rc` to `self`
-                closure: RefCell<Option<Closure<dyn Fn(f64)>>>,
+                closure: RefCell<Option<AnimationCallback>>,
             }
 
             impl<F: Fn(UseRafFnCallbackArgs) + 'static> RafState<F> {
