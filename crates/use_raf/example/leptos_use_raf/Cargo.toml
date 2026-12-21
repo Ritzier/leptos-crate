@@ -1,0 +1,77 @@
+[workspace]
+resolver = "2"
+members = ["app", "frontend", "server"]
+
+[workspace.dependencies]
+leptos = { version = "0.8.23" }
+leptos_axum = { version = "0.8.10" }
+leptos_meta = { version = "0.8.7" }
+leptos_router = { version = "0.8.17" }
+
+use_raf = { path = "../../" }
+
+# WebAssembly
+wasm-bindgen = "0.2.130"
+
+# HTTP server
+axum = "0.8.9"
+
+# Async runtime
+tokio = { version = "1.54.1" }
+tokio-util = "0.7.20"
+
+# Error handling
+anyhow = "1.0.104"
+color-eyre = "0.6.5"
+thiserror = "2.0.21"
+
+# Logging
+console_error_panic_hook = "0.1.7"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
+
+[[workspace.metadata.leptos]]
+name = "leptos_use_raf"
+output-name = "leptos_use_raf"
+
+bin-package = "server"
+lib-package = "frontend"
+
+# style-file = "style/main.scss"
+# tailwind-input-file = "style/tailwind.css"
+
+site-root = "target/site"
+site-pkg-dir = "pkg"
+assets-dir = "public"
+
+site-addr = "127.0.0.1:3000"
+reload-port = 3001
+
+browserquery = "defaults"
+
+bin-features = ["ssr"]
+bin-default-features = false
+lib-features = ["hydrate"]
+lib-default-features = false
+lib-profile-release = "wasm-release"
+
+[profile.dev]
+opt-level = 0
+debug = 1
+incremental = true
+codegen-units = 32
+
+[profile.release]
+opt-level = 3
+strip = true
+lto = true
+panic = "abort"
+codegen-units = 1
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+strip = true
+lto = true
+panic = "abort"
+codegen-units = 1
