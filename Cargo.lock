@@ -1642,8 +1642,11 @@ dependencies = [
 name = "use_intersection_observer"
 version = "0.1.0"
 dependencies = [
+ "any_spawner",
+ "gloo-timers",
  "leptos",
  "send_wrapper",
+ "wasm-bindgen-test",
  "web-sys",
 ]
 

@@ -13,3 +13,9 @@ leptos.workspace = true
 send_wrapper = { workspace = true, optional = true }
 
 web-sys = { workspace = true, features = ["IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+any_spawner = { workspace = true, features = ["wasm-bindgen"] }
+gloo-timers = { workspace = true, features = ["futures"] }
+leptos = { workspace = true, features = ["csr"] }
+wasm-bindgen-test = { workspace = true }

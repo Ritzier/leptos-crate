@@ -15,3 +15,5 @@ gloo-timers = { version = "0.4.1", features = ["futures"] }
 wasm-bindgen-test = "0.3.80"
 
 web-sys = "0.3.107"
+
+any_spawner = "0.3.0"

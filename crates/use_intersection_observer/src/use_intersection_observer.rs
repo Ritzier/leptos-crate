@@ -1,18 +1,18 @@
-use leptos::html::ElementType;
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
 
+#[cfg(feature = "hydrate")]
+use crate::element_source::ElementSource;
 use crate::return_type::UseIntersectionObserverReturn;
 
 #[cfg(not(feature = "hydrate"))]
 pub fn use_intersection_observer<Els, F>(
-    _target: NodeRef<Els>,
+    _target: Els,
     _callback: F,
     immediate: bool,
 ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone>
 where
-    Els: ElementType,
-    Els::Output: JsCast + Clone + 'static,
+    Els: 'static,
     F: FnMut(Vec<()>, ()) + 'static,
 {
     let (is_active, set_active) = signal(immediate);
@@ -30,13 +30,12 @@ where
 
 #[cfg(feature = "hydrate")]
 pub fn use_intersection_observer<Els, F>(
-    target: NodeRef<Els>,
+    target: Els,
     mut callback: F,
     immediate: bool,
 ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone>
 where
-    Els: ElementType,
-    Els::Output: JsCast + Clone + 'static,
+    Els: ElementSource + 'static,
     F: FnMut(Vec<web_sys::IntersectionObserverEntry>, web_sys::IntersectionObserver) + 'static,
 {
     use std::cell::{Cell, RefCell};
@@ -87,7 +86,7 @@ where
         }
     };
 
-    let target_cell: Cell<Option<NodeRef<Els>>> = Cell::new(Some(target));
+    let target_cell: Cell<Option<Els>> = Cell::new(Some(target));
 
     Effect::new({
         let disconnect = disconnect.clone();
@@ -97,10 +96,7 @@ where
         move |_| {
             // Extract the target element once (NodeRefs populate before Effect runs).
             if let Some(t) = target_cell.replace(None) {
-                let element = t
-                    .get_untracked()
-                    .expect("node should be mounted before hydrate")
-                    .unchecked_into::<web_sys::Element>();
+                let element = t.get_element().unwrap();
                 *element_slot.borrow_mut() = Some(element);
             }
 

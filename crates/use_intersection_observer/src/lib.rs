@@ -1,3 +1,5 @@
+#[cfg(feature = "hydrate")]
+mod element_source;
 mod return_type;
 mod use_intersection_observer;
 
