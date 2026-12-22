@@ -1639,6 +1639,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "use_intersection_observer"
+version = "0.1.0"
+dependencies = [
+ "leptos",
+ "send_wrapper",
+ "web-sys",
+]
+
+[[package]]
 name = "use_raf"
 version = "0.0.0"
 dependencies = [

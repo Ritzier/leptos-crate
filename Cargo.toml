@@ -13,3 +13,5 @@ gloo-timers = { version = "0.4.1", features = ["futures"] }
 
 # Test harness for running Rust tests inside a WASM runtime (e.g. `wasm-pack test`)
 wasm-bindgen-test = "0.3.80"
+
+web-sys = "0.3.107"
