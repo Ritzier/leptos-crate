@@ -166,12 +166,23 @@ where
             }
 
             let closure_ref = state.closure.borrow();
-            let closure = closure_ref
-                .as_ref()
-                .expect("closure alive for component lifetime");
-            let obs =
-                IntersectionObserver::new_with_options(closure.as_ref().unchecked_ref(), &options)
-                    .expect("IntersectionObserver::new_with_options");
+
+            let Some(closure) = closure_ref.as_ref() else {
+                leptos::logging::error!("closure alive for component lifetime");
+                return;
+            };
+
+            let obs = match IntersectionObserver::new_with_options(
+                closure.as_ref().unchecked_ref(),
+                &options,
+            ) {
+                Ok(obs) => obs,
+                Err(e) => {
+                    leptos::logging::error!("IntersectionObserver::new_with_options: {e:#?}",);
+                    return;
+                }
+            };
+
             obs.observe(&el);
             *state.observer.borrow_mut() = Some(obs);
         }
