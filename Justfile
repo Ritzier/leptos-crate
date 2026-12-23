@@ -17,7 +17,7 @@ crates := `for d in crates/*/; do [ -f "${d}Cargo.toml" ] && basename "$d"; done
 
 # Default parallelism for `test-all` (override with `PARALLEL=N just test-all`,
 # or `PARALLEL=0` for one job per CPU core)
-default_jobs := "16"
+default_jobs := "0"
 
 # Install prerequisites (run once after cloning)
 setup:
