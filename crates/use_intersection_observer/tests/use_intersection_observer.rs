@@ -8,6 +8,7 @@ use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
 use use_intersection_observer::*;
 use wasm_bindgen_test::*;
+use web_sys::Element;
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -74,6 +75,24 @@ impl TestFixture {
         }
     }
 
+    /// Create an intersection observer on the fixture's element using default
+    /// options, recording each callback's `is_intersecting` flag into `seen`.
+    fn intersection_observer(
+        &self,
+    ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone> {
+        use_intersection_observer(self.el.clone(), self.callback())
+    }
+
+    /// Create an intersection observer on the fixture's element using the
+    /// supplied options, recording each callback's `is_intersecting` flag into
+    /// `seen`.
+    fn intersection_observer_with_options(
+        &self,
+        options: UseIntersectionObserverOptions<Element>,
+    ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone> {
+        use_intersection_observer_with_options(self.el.clone(), self.callback(), options)
+    }
+
     /// Build a callback that appends each entry's `is_intersecting` flag to
     /// `self.seen`.
     fn callback(
@@ -116,8 +135,7 @@ impl TestFixture {
 async fn reports_intersection_changes() {
     let fixture = TestFixture::new();
 
-    let UseIntersectionObserverReturn { is_active, .. } =
-        use_intersection_observer(fixture.el.clone(), fixture.callback(), true);
+    let UseIntersectionObserverReturn { is_active, .. } = fixture.intersection_observer();
 
     fixture.settle().await;
     assert!(is_active.get_untracked());
@@ -136,7 +154,7 @@ async fn pause_and_resume_observing() {
         pause,
         resume,
         is_active,
-    } = use_intersection_observer(fixture.el.clone(), fixture.callback(), true);
+    } = fixture.intersection_observer();
 
     fixture.settle().await;
     assert_eq!(fixture.seen_len(), 1);
@@ -169,7 +187,10 @@ async fn does_not_start_when_not_immediate() {
         pause: _,
         resume,
         is_active,
-    } = use_intersection_observer(fixture.el.clone(), fixture.callback(), immediate);
+    } = fixture.intersection_observer_with_options(UseIntersectionObserverOptions {
+        immediate,
+        ..Default::default()
+    });
 
     fixture.settle().await;
     assert!(!is_active.get_untracked());

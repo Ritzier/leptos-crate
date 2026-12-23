@@ -19,7 +19,7 @@ impl LazyRoute for HomePage {
             pause,
             resume,
             is_active,
-        } = use_intersection_observer(
+        } = use_intersection_observer_with_options(
             div,
             move |e, _| {
                 let next_visible = e.iter().any(|e| e.is_intersecting());
@@ -27,7 +27,12 @@ impl LazyRoute for HomePage {
                     visible.set(next_visible);
                 }
             },
-            true,
+            UseIntersectionObserverOptions {
+                immediate: true,
+                root: None,
+                root_margin: "60px".to_string(),
+                ..Default::default()
+            },
         );
 
         view! {
@@ -65,7 +70,43 @@ impl LazyRoute for HomePage {
             </div>
 
             <div class="flex justify-center items-center h-[120dvh]">"End"</div>
+
+            <Demo />
         }
         .into_any()
+    }
+}
+
+#[component]
+fn Demo() -> impl IntoView {
+    let root = NodeRef::<Div>::new();
+
+    Effect::new(move |_| {
+        let Some(root_el) = root.get() else { return };
+
+        let cards = root_el
+            .query_selector("#card")
+            .expect("query_selector_all failed");
+    });
+
+    view! {
+        <div
+            node_ref=root
+            class="flex overflow-scroll flex-col gap-3 p-3 m-10 border-2 border-dashed h-[300px]"
+        >
+            {(0..10)
+                .into_iter()
+                .map(|i| {
+                    view! {
+                        <div
+                            id="card"
+                            class="justify-center items-center p-2 bg-blue-600 rounded-lg border h-[100px] shrink-0"
+                        >
+                            {i}
+                        </div>
+                    }
+                })
+                .collect_view()}
+        </div>
     }
 }
