@@ -18,3 +18,4 @@ any_spawner = { workspace = true, features = ["wasm-bindgen"] }
 gloo-timers = { workspace = true, features = ["futures"] }
 leptos = { workspace = true, features = ["csr"] }
 wasm-bindgen-test = { workspace = true }
+web-sys = { workspace = true, features = ["DomRect"] }
