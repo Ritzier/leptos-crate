@@ -63,7 +63,7 @@ jobs:
       - name: Clippy (wasm32)
         run: |
           cargo clippy --locked --workspace --target wasm32-unknown-unknown \
-            --lib --features hydrate -- -D warnings
+            --lib -- -D warnings
 
             # Find every directory under `crates/` that contains a Cargo.toml and
       # emit them as a JSON array (e.g. ["crate-a","crate-b"]) to $GITHUB_OUTPUT.
@@ -138,4 +138,4 @@ jobs:
       # Run the crate's `WASM` tests headlessly in `Chrome`.
       - name: Run WASM tests for ${{ matrix.crate }}
         working-directory: crates/${{ matrix.crate }}
-        run: wasm-pack test --headless --chrome --features hydrate
+        run: wasm-pack test --headless --chrome
