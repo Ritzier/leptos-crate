@@ -4,15 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-hydrate = ["dep:send_wrapper", "dep:web-sys", "leptos/hydrate"]
-ssr = ["leptos/ssr"]
+ssr = []
 
 [dependencies]
 leptos.workspace = true
 
-send_wrapper = { workspace = true, optional = true }
+send_wrapper = { workspace = true }
 
-web-sys = { workspace = true, features = ["IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit"], optional = true }
+web-sys = { workspace = true, features = ["IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 any_spawner = { workspace = true, features = ["wasm-bindgen"] }

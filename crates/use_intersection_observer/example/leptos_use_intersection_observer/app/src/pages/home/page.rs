@@ -22,17 +22,9 @@ impl LazyRoute for HomePage {
         } = use_intersection_observer(
             div,
             move |e, _| {
-                cfg_select! {
-                    feature = "hydrate" => {
-                        let next_visible = e.iter().any(|e| e.is_intersecting());
-                        if visible.get_untracked() != next_visible {
-                            visible.set(next_visible);
-                        }
-                    }
-
-                    _ => {
-                        drop(e);
-                    }
+                let next_visible = e.iter().any(|e| e.is_intersecting());
+                if visible.get_untracked() != next_visible {
+                    visible.set(next_visible);
                 }
             },
             true,
