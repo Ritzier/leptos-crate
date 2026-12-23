@@ -5,7 +5,7 @@ edition = "2024"
 
 [features]
 default = []
-hydrate = ["leptos/hydrate", "use_raf/hydrate"]
+hydrate = ["leptos/hydrate"]
 ssr = [
   "dep:leptos_axum",
   "leptos_meta/ssr",

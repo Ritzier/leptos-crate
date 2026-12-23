@@ -3,13 +3,12 @@ name = "use_raf"
 edition = "2024"
 
 [features]
-hydrate = ["dep:send_wrapper", "leptos/hydrate"]
-ssr = ["leptos/ssr"]
+ssr = []
 
 [dependencies]
 leptos = { workspace = true }
 
-send_wrapper = { workspace = true, optional = true }
+send_wrapper = { workspace = true }
 
 [dev-dependencies]
 gloo-timers = { workspace = true, features = ["futures"] }

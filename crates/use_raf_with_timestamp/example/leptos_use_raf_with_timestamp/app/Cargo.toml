@@ -5,7 +5,9 @@ edition = "2024"
 
 [features]
 default = []
-hydrate = ["leptos/hydrate", "use_raf_with_timestamp/hydrate"]
+hydrate = [
+  "leptos/hydrate",
+]
 ssr = [
   "dep:leptos_axum",
   "leptos_meta/ssr",
@@ -28,4 +30,3 @@ use_raf_with_timestamp = { workspace = true }
 
 # Logging
 tracing = { workspace = true, optional = true }
-

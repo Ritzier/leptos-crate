@@ -35,7 +35,27 @@ where
 
     // Compile-time branch based on whether we're running in the browser (hydrate).
     cfg_select! {
-        feature = "hydrate" => {
+        feature = "ssr" => {
+            // SSR / non-hydrate path: there is no `requestAnimationFrame`, so the
+            // "effect" is a no-op that only flips the `is_active` signal. This
+            // keeps the function's API identical across targets.
+            let _ = callback;
+
+            let resume = move || set_active.set(true);
+            let pause = move || set_active.set(false);
+
+            if immediate {
+                resume();
+            }
+
+            on_cleanup({
+                move || pause()
+            });
+
+            Pausable { is_active, pause, resume }
+        }
+
+        _ => {
             // WASM-only imports. `Rc`/`RefCell`/`Cell` are used because everything
             // here runs on a single thread (the JS event loop).
             use std::cell::{Cell, RefCell};
@@ -200,25 +220,6 @@ where
             Pausable { is_active, pause, resume }
         }
 
-        _ => {
-            // SSR / non-hydrate path: there is no `requestAnimationFrame`, so the
-            // "effect" is a no-op that only flips the `is_active` signal. This
-            // keeps the function's API identical across targets.
-            let _ = callback;
-
-            let resume = move || set_active.set(true);
-            let pause = move || set_active.set(false);
-
-            if immediate {
-                resume();
-            }
-
-            on_cleanup({
-                move || pause()
-            });
-
-            Pausable { is_active, pause, resume }
-        }
     }
 }
 
