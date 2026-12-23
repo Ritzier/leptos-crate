@@ -68,7 +68,7 @@ where
     Els: ElementSource + 'static + Clone,
     F: FnMut(Vec<web_sys::IntersectionObserverEntry>, web_sys::IntersectionObserver) + 'static,
 {
-    use std::cell::{Cell, RefCell};
+    use std::cell::RefCell;
     use std::rc::Rc;
 
     use leptos::wasm_bindgen::JsCast;
@@ -80,6 +80,22 @@ where
 
     type ObserverClosure = Closure<dyn FnMut(js_sys::Array, IntersectionObserver)>;
 
+    struct State<Els> {
+        observer: RefCell<Option<IntersectionObserver>>,
+        element: RefCell<Option<web_sys::Element>>,
+        closure: RefCell<Option<ObserverClosure>>,
+        target: RefCell<Option<Els>>,
+        root: RefCell<Option<web_sys::Element>>,
+    }
+
+    impl<Els> State<Els> {
+        fn disconnect(&self) {
+            if let Some(obs) = self.observer.borrow_mut().take() {
+                obs.disconnect();
+            }
+        }
+    }
+
     let UseIntersectionObserverOptions {
         immediate,
         root,
@@ -89,91 +105,67 @@ where
 
     let (is_active, set_active) = signal(immediate);
 
-    let observer_slot: Rc<RefCell<Option<IntersectionObserver>>> = Rc::new(RefCell::new(None));
-    let element_slot: Rc<RefCell<Option<web_sys::Element>>> = Rc::new(RefCell::new(None));
-    let closure_slot: Rc<RefCell<Option<ObserverClosure>>> =
-        Rc::new(RefCell::new(Some(Closure::new(
-            move |entries: js_sys::Array, observer: IntersectionObserver| {
-                callback(
-                    entries
-                        .to_vec()
-                        .into_iter()
-                        .map(|v| v.unchecked_into::<IntersectionObserverEntry>())
-                        .collect(),
-                    observer,
-                )
-            },
-        ))));
+    let closure = Closure::new(
+        move |entries: js_sys::Array, observer: IntersectionObserver| {
+            callback(
+                entries
+                    .to_vec()
+                    .into_iter()
+                    .map(|v| v.unchecked_into::<IntersectionObserverEntry>())
+                    .collect(),
+                observer,
+            )
+        },
+    );
 
-    // Free the JS closure when the component unmounts.
+    let state = Rc::new(State {
+        observer: RefCell::new(None),
+        element: RefCell::new(None),
+        closure: RefCell::new(Some(closure)),
+        target: RefCell::new(Some(target)),
+        root: RefCell::new(root.and_then(|r| r.get_element())),
+    });
+
     on_cleanup({
-        // Closure requires `Send + Sync` – wrap with `SendWrapper`.
-        let closure_slot = SendWrapper::new(closure_slot.clone());
-        let observer_slot = SendWrapper::new(observer_slot.clone());
-
+        let state = SendWrapper::new(state.clone());
         move || {
             #[cfg(debug_assertions)]
             leptos::logging::debug_log!("UseIntersectionObserver is drop");
-
-            // Stop the browser from calling the closure again *first*.
-            if let Some(observer) = observer_slot.borrow_mut().take() {
-                observer.disconnect();
-            }
-            // Only then release the JS closure.
-            closure_slot.borrow_mut().take();
+            state.disconnect();
+            state.closure.borrow_mut().take();
         }
     });
 
-    let disconnect = {
-        let observer_slot = observer_slot.clone();
-        move || {
-            if let Some(observer) = observer_slot.borrow_mut().take() {
-                observer.disconnect();
-            }
-        }
-    };
-
-    let target_slot: RefCell<Option<Els>> = RefCell::new(Some(target));
-
-    let mut root = Cell::new(root.and_then(|root| root.get_element()));
     let thresholds_js: js_sys::Array = thresholds.iter().copied().map(JsValue::from).collect();
 
     Effect::new({
-        let disconnect = disconnect.clone();
-        let observer_slot = observer_slot.clone();
-        let closure_slot = closure_slot.clone();
-        let element_slot = element_slot.clone();
+        let state = state.clone();
         move |_| {
-            let extracted = target_slot.borrow().as_ref().and_then(|t| t.get_element());
-
+            let extracted = state.target.borrow().as_ref().and_then(|t| t.get_element());
             if let Some(element) = extracted {
-                *element_slot.borrow_mut() = Some(element);
-                // Only consume the target once we have a real element in hand.
-                target_slot.borrow_mut().take();
+                *state.element.borrow_mut() = Some(element);
+                state.target.borrow_mut().take();
             }
 
-            disconnect();
+            state.disconnect();
 
             if !is_active.get() {
                 return;
             }
 
-            let Some(el) = element_slot.borrow().clone() else {
+            let Some(el) = state.element.borrow().clone() else {
                 return;
             };
 
             let options = IntersectionObserverInit::new();
-
             options.set_root_margin(&root_margin);
-
             options.set_threshold(&thresholds_js);
 
-            if let Some(root) = root.get_mut() {
-                let root = root.clone();
+            if let Some(root) = state.root.borrow().clone() {
                 options.set_root(Some(&root));
             }
 
-            let closure_ref = closure_slot.borrow();
+            let closure_ref = state.closure.borrow();
             let closure = closure_ref
                 .as_ref()
                 .expect("closure alive for component lifetime");
@@ -181,7 +173,7 @@ where
                 IntersectionObserver::new_with_options(closure.as_ref().unchecked_ref(), &options)
                     .expect("IntersectionObserver::new_with_options");
             obs.observe(&el);
-            *observer_slot.borrow_mut() = Some(obs);
+            *state.observer.borrow_mut() = Some(obs);
         }
     });
 
