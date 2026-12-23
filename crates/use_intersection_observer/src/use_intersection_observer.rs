@@ -109,8 +109,17 @@ where
     on_cleanup({
         // Closure requires `Send + Sync` – wrap with `SendWrapper`.
         let closure_slot = SendWrapper::new(closure_slot.clone());
+        let observer_slot = SendWrapper::new(observer_slot.clone());
 
         move || {
+            #[cfg(debug_assertions)]
+            leptos::logging::debug_log!("UseIntersectionObserver is drop");
+
+            // Stop the browser from calling the closure again *first*.
+            if let Some(observer) = observer_slot.borrow_mut().take() {
+                observer.disconnect();
+            }
+            // Only then release the JS closure.
             closure_slot.borrow_mut().take();
         }
     });
