@@ -51,7 +51,7 @@ pub fn Demo1() -> impl IntoView {
             resume,
             is_active,
         } = use_intersection_observer_with_options(
-            target,
+            vec![target],
             move |e, _| {
                 for entry in &e {
                     leptos::logging::log!("Ratio: {}", entry.intersection_ratio());

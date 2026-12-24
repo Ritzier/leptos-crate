@@ -83,7 +83,7 @@ impl TestFixture {
     fn intersection_observer(
         &self,
     ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone> {
-        use_intersection_observer(self.el.clone(), self.callback())
+        use_intersection_observer(vec![self.el.clone()], self.callback())
     }
 
     /// Create an intersection observer on the fixture's element using the
@@ -93,7 +93,7 @@ impl TestFixture {
         &self,
         options: UseIntersectionObserverOptions<Element>,
     ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone> {
-        use_intersection_observer_with_options(self.el.clone(), self.callback(), options)
+        use_intersection_observer_with_options(vec![self.el.clone()], self.callback(), options)
     }
 
     /// Build a callback that appends each entry's `is_intersecting` flag to

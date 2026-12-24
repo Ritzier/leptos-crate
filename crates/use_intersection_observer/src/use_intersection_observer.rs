@@ -5,7 +5,7 @@ use crate::options::UseIntersectionObserverOptions;
 use crate::return_type::UseIntersectionObserverReturn;
 
 pub fn use_intersection_observer<Els, F>(
-    target: Els,
+    target: Vec<Els>,
     callback: F,
 ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone>
 where
@@ -20,7 +20,7 @@ where
 }
 
 pub fn use_intersection_observer_with_options<Els, F>(
-    #[cfg_attr(feature = "ssr", allow(unused_variables))] target: Els,
+    #[cfg_attr(feature = "ssr", allow(unused_variables))] target: Vec<Els>,
     #[cfg_attr(feature = "ssr", allow(unused_variables))] callback: F,
     options: UseIntersectionObserverOptions<Els>,
 ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone>
@@ -60,7 +60,7 @@ where
 
 #[cfg(not(feature = "ssr"))]
 fn use_intersection_observer_csr<Els, F>(
-    target: Els,
+    target: Vec<Els>,
     mut callback: F,
     options: UseIntersectionObserverOptions<Els>,
 ) -> UseIntersectionObserverReturn<impl Fn() + Clone, impl Fn() + Clone>
@@ -82,9 +82,9 @@ where
 
     struct State<Els> {
         observer: RefCell<Option<IntersectionObserver>>,
-        element: RefCell<Option<web_sys::Element>>,
+        elements: RefCell<Vec<web_sys::Element>>,
         closure: RefCell<Option<ObserverClosure>>,
-        target: RefCell<Option<Els>>,
+        targets: RefCell<Vec<Els>>,
         root: RefCell<Option<web_sys::Element>>,
     }
 
@@ -120,9 +120,9 @@ where
 
     let state = Rc::new(State {
         observer: RefCell::new(None),
-        element: RefCell::new(None),
+        elements: RefCell::new(Vec::new()),
         closure: RefCell::new(Some(closure)),
-        target: RefCell::new(Some(target)),
+        targets: RefCell::new(target),
         root: RefCell::new(root.and_then(|r| r.get_element())),
     });
 
@@ -141,10 +141,19 @@ where
     Effect::new({
         let state = state.clone();
         move |_| {
-            let extracted = state.target.borrow().as_ref().and_then(|t| t.get_element());
-            if let Some(element) = extracted {
-                *state.element.borrow_mut() = Some(element);
-                state.target.borrow_mut().take();
+            // Try to resolve every still-pending target into a DOM element.
+            // Any that resolve are collected; targets are cleared once at
+            // least one element is available (mirrors the single-element
+            // behaviour of taking the target once it is mounted).
+            let extracted: Vec<web_sys::Element> = state
+                .targets
+                .borrow()
+                .iter()
+                .filter_map(|t| t.get_element())
+                .collect();
+            if !extracted.is_empty() {
+                *state.elements.borrow_mut() = extracted;
+                state.targets.borrow_mut().clear();
             }
 
             state.disconnect();
@@ -153,9 +162,10 @@ where
                 return;
             }
 
-            let Some(el) = state.element.borrow().clone() else {
+            let elements = state.elements.borrow().clone();
+            if elements.is_empty() {
                 return;
-            };
+            }
 
             let options = IntersectionObserverInit::new();
             options.set_root_margin(&root_margin);
@@ -183,7 +193,10 @@ where
                 }
             };
 
-            obs.observe(&el);
+            for el in &elements {
+                obs.observe(el);
+            }
+
             *state.observer.borrow_mut() = Some(obs);
         }
     });
