@@ -5,11 +5,14 @@ use use_intersection_observer::*;
 #[component]
 pub fn Demo1() -> impl IntoView {
     let target = NodeRef::<Div>::new();
+    let node = NodeRef::<Div>::new();
     let (visible, set_visible) = signal(false);
 
     // Raw text inputs (source of truth of the UI)
     let (root_margin, set_root_margin) = signal("0px".to_string());
     let (thresholds_text, set_thresholds_text) = signal("0.0".to_string());
+
+    let (use_element_root, set_use_element_root) = signal(true);
 
     // Parsed/sorted thresholds derived from the text input
     let thresholds = Memo::new(move |_| {
@@ -31,9 +34,14 @@ pub fn Demo1() -> impl IntoView {
         let current_margin = root_margin.get();
         let current_thresholds = thresholds.get();
 
+        let root = match use_element_root.get() {
+            true => Some(node),
+            false => None,
+        };
+
         let options = UseIntersectionObserverOptions {
             immediate: true,
-            root: None,
+            root,
             root_margin: current_margin,
             thresholds: current_thresholds,
         };
@@ -45,6 +53,10 @@ pub fn Demo1() -> impl IntoView {
         } = use_intersection_observer_with_options(
             target,
             move |e, _| {
+                for entry in &e {
+                    leptos::logging::log!("Ratio: {}", entry.intersection_ratio());
+                }
+
                 let next_visible = e.iter().any(|e| e.is_intersecting());
                 if visible.get_untracked() != next_visible {
                     set_visible.set(next_visible);
@@ -130,6 +142,22 @@ pub fn Demo1() -> impl IntoView {
                         class="py-1.5 px-3 font-mono text-sm text-gray-200 bg-gray-800 rounded-md ring-1 ring-inset ring-gray-700 focus:ring-2 focus:ring-green-500 focus:outline-none"
                     />
                 </label>
+
+                <!-- "Root toggle" -->
+                <label class="flex gap-2 items-center text-sm cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        prop:checked=move || use_element_root.get()
+                        on:change=move |ev| set_use_element_root.set(event_target_checked(&ev))
+                        class="w-4 h-4 text-green-500 bg-gray-800 rounded border-gray-600 focus:ring-green-500 focus:ring-offset-0"
+                    />
+                    <span class="text-gray-300">
+                        "Use scroll container as root"
+                        <span class="ml-1 font-mono text-xs text-gray-500">
+                            {move || { if use_element_root.get() { "Some(node)" } else { "None" } }}
+                        </span>
+                    </span>
+                </label>
             </div>
 
             <!-- "Controls" -->
@@ -161,7 +189,10 @@ pub fn Demo1() -> impl IntoView {
             </div>
 
             <!-- "Scroll container" -->
-            <div class="flex overflow-y-scroll flex-col gap-4 p-4 bg-gray-900 rounded-lg border-2 border-gray-700 border-dashed h-[40dvh]">
+            <div
+                node_ref=node
+                class="flex overflow-y-scroll flex-col gap-4 p-4 bg-gray-900 rounded-lg border-2 border-gray-700 border-dashed h-[40dvh]"
+            >
                 <div class="flex justify-center items-center text-sm font-medium text-gray-600 rounded-md border-2 border-gray-700 border-dashed h-[120%] shrink-0">
                     "Scroll down ↓"
                 </div>
